@@ -965,7 +965,7 @@
     }
   }
 
-  function changeHomeGraphPeriod(period) {
+  window.changeHomeGraphPeriod = function(period) {
     homeGraphPeriod = period;
     document.querySelectorAll('.graph-period-button').forEach(button => {
       button.classList.toggle('active', button.dataset.period === period);
