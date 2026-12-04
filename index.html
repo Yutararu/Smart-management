@@ -221,26 +221,39 @@
     }
     .nav-item { cursor: pointer; font-size: 15px; font-weight: bold; color: #495057; }
     .nav-item.active-nav { color: #339af0; }
-
-    .graph-period-selectors {
+    .graph-period-tabs {
       display: flex;
-      flex-wrap: wrap;
+      justify-content: center;
       gap: 5px;
-      margin-top: 12px;
+      flex-wrap: wrap;
+      margin: 12px 0 8px;
     }
-    .graph-period-btn {
-      flex: 1 1 calc(20% - 5px);
-      min-width: 0;
-      padding: 8px 2px;
-      margin: 0;
-      border-radius: 8px;
-      background: #e9ecef;
+    .graph-period-button {
+      border: 1px solid #ced4da;
+      border-radius: 16px;
+      background: #f8f9fa;
       color: #495057;
+      padding: 6px 10px;
       font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
     }
-    .graph-period-btn.selected {
+    .graph-period-button.active {
       background: #339af0;
-      color: white;
+      border-color: #339af0;
+      color: #fff;
+    }
+    .home-graph-scroll {
+      width: 100%;
+      height: 230px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      margin: 8px auto 0;
+    }
+    .home-graph-inner {
+      position: relative;
+      height: 100%;
+      min-width: 100%;
     }
   </style>
 </head>
@@ -358,16 +371,17 @@
     </div>
 
     <p id="home-birth-year" style="text-align: center; font-size: 12px; color: #868e96; margin: -5px 0 15px 0;"></p>
-    <div class="graph-period-selectors">
-      <button class="graph-period-btn" data-period="day" onclick="setGraphPeriod('day')">日ごと</button>
-      <button class="graph-period-btn" data-period="week" onclick="setGraphPeriod('week')">週ごと</button>
-      <button class="graph-period-btn" data-period="month" onclick="setGraphPeriod('month')">月ごと</button>
-      <button class="graph-period-btn" data-period="year" onclick="setGraphPeriod('year')">年ごと</button>
-      <button class="graph-period-btn selected" data-period="all" onclick="setGraphPeriod('all')">全て</button>
+    <div class="graph-period-tabs">
+      <button class="graph-period-button" data-period="day" onclick="changeHomeGraphPeriod('day')">日ごと</button>
+      <button class="graph-period-button" data-period="week" onclick="changeHomeGraphPeriod('week')">週ごと</button>
+      <button class="graph-period-button" data-period="month" onclick="changeHomeGraphPeriod('month')">月ごと</button>
+      <button class="graph-period-button" data-period="year" onclick="changeHomeGraphPeriod('year')">年ごと</button>
+      <button class="graph-period-button active" data-period="all" onclick="changeHomeGraphPeriod('all')">全て</button>
     </div>
-    <p id="graph-period-label" style="text-align: center; font-size: 12px; color: #868e96; margin: 5px 0 0 0;">全期間の支出内訳</p>
-    <div style="width: 200px; height: 200px; margin: 10px auto;">
-      <canvas id="ratioChart"></canvas>
+    <div class="home-graph-scroll">
+      <div class="home-graph-inner" id="home-graph-inner">
+        <canvas id="ratioChart"></canvas>
+      </div>
     </div>
     <div id="home-current-wallet" style="text-align: center; font-size: 18px; font-weight: bold; color: #2b8a3e; margin-top: 10px;"></div>
     <div id="home-summary" style="text-align: center; margin-top: 10px; font-size: 14px; color: #666;"></div>
@@ -478,7 +492,7 @@
   let currentNW = "";
   let currentTag = "";
   let chartInstance = null; 
-  let graphPeriod = "all";
+  let homeGraphPeriod = 'all';
   let tempProfile = null;
 
   const MASTER_ACHIEVEMENTS = [
@@ -951,10 +965,18 @@
     }
   }
 
+  function changeHomeGraphPeriod(period) {
+    homeGraphPeriod = period;
+    document.querySelectorAll('.graph-period-button').forEach(button => {
+      button.classList.toggle('active', button.dataset.period === period);
+    });
+    updateHomeGraph();
+  }
+
   function updateHomeGraph() {
     if (!userAccount) return;
     document.getElementById('home-welcome').innerText = `こんにちは、${userAccount.name}さん `;
-
+    
     const birthString = userAccount.birthday ? `${userAccount.birthYear}年 ${userAccount.birthday} 生まれ` : `${userAccount.birthYear || '-'}年生まれ`;
     document.getElementById('home-birth-year').innerText = birthString;
 
@@ -966,7 +988,7 @@
     const nextTotalXp = getRequiredTotalXp(currentLvl + 1);
     const xpNeededForThisLvl = nextTotalXp - baseTotalXp;
     const xpInThisLvl = currentXp - baseTotalXp;
-
+    
     let xpPercent = 100;
     if (currentLvl < 99) {
       xpPercent = Math.min((xpInThisLvl / xpNeededForThisLvl) * 100, 100);
@@ -975,23 +997,23 @@
     document.getElementById('status-level').innerText = `Lv.${currentLvl}`;
     document.getElementById('status-title').innerText = getTitle(currentLvl);
     document.getElementById('status-streak').innerText = `連続記録：${currentStreak}日目`;
-
+    
     if (currentLvl >= 99) {
       document.getElementById('status-xp-text').innerText = `MAX (${currentXp} XP)`;
     } else {
       document.getElementById('status-xp-text').innerText = `${xpInThisLvl} / ${xpNeededForThisLvl} XP`;
     }
-
+    
     setTimeout(() => {
       document.getElementById('status-xp-bar').style.width = `${xpPercent}%`;
     }, 100);
 
     let needsSum = 0; let wantsSum = 0; let incomeSum = 0;
-
+    
     transactionHistory.forEach(item => {
-      if (item.type === '収入') incomeSum += item.amount;
-      else if (item.category === 'Needs') needsSum += item.amount;
-      else if (item.category === 'Wants') wantsSum += item.amount;
+      if (item.type === '収入') incomeSum += Number(item.amount) || 0;
+      else if (item.category === 'Needs') needsSum += Number(item.amount) || 0;
+      else if (item.category === 'Wants') wantsSum += Number(item.amount) || 0;
     });
 
     let calculatedWallet = userAccount.initialBalance + incomeSum - (needsSum + wantsSum);
@@ -1002,71 +1024,110 @@
     }
 
     document.getElementById('home-current-wallet').innerText = `いまのお財布：${calculatedWallet.toLocaleString()} 円${isMax ? ' (上限)' : ''}`;
-
-    const now = new Date();
-    const todayString = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
-    const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-    const weekStartString = `${weekStart.getFullYear()}-${(weekStart.getMonth() + 1).toString().padStart(2, '0')}-${weekStart.getDate().toString().padStart(2, '0')}`;
-    const monthPrefix = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
-    const yearPrefix = `${now.getFullYear()}`;
-
-    let graphNeeds = 0;
-    let graphWants = 0;
-    transactionHistory.forEach(item => {
-      if (item.type !== '支出') return;
-
-      let includeRecord = false;
-      if (graphPeriod === 'day') includeRecord = item.date === todayString;
-      else if (graphPeriod === 'week') includeRecord = item.date >= weekStartString && item.date <= todayString;
-      else if (graphPeriod === 'month') includeRecord = item.date && item.date.startsWith(monthPrefix);
-      else if (graphPeriod === 'year') includeRecord = item.date && item.date.startsWith(yearPrefix);
-      else includeRecord = true;
-
-      if (includeRecord) {
-        if (item.category === 'Needs') graphNeeds += item.amount;
-        else if (item.category === 'Wants') graphWants += item.amount;
-      }
-    });
-
-    const periodLabels = {
-      day: '今日の支出内訳',
-      week: '今週（月曜〜今日）の支出内訳',
-      month: '今月の支出内訳',
-      year: '今年の支出内訳',
-      all: '全期間の支出内訳'
-    };
-    document.getElementById('graph-period-label').innerText = periodLabels[graphPeriod];
-    document.querySelectorAll('.graph-period-btn').forEach(button => {
-      button.classList.toggle('selected', button.dataset.period === graphPeriod);
-    });
-    document.getElementById('home-summary').innerHTML = `Needs: ${graphNeeds.toLocaleString()}円 / Wants: ${graphWants.toLocaleString()}円`;
+    document.getElementById('home-summary').innerHTML = `Needs: ${needsSum.toLocaleString()}円 / Wants: ${wantsSum.toLocaleString()}円`;
 
     const ctx = document.getElementById('ratioChart').getContext('2d');
-    if (chartInstance) { chartInstance.destroy(); } 
+    const graphInner = document.getElementById('home-graph-inner');
+    if (chartInstance) { chartInstance.destroy(); }
 
-    if (graphNeeds === 0 && graphWants === 0) {
+    if (homeGraphPeriod === 'all') {
+      graphInner.style.width = '100%';
+      graphInner.style.minWidth = '100%';
+      if (needsSum === 0 && wantsSum === 0) {
+        chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: { labels: ['データなし'], datasets: [{ data: [1], backgroundColor: ['#e9ecef'] }] },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+        return;
+      }
+
       chartInstance = new Chart(ctx, {
         type: 'doughnut',
-        data: { labels: ['データなし'], datasets: [{ data: [1], backgroundColor: ['#e9ecef'] }] },
+        data: {
+          labels: ['Needs', 'Wants'],
+          datasets: [{ data: [needsSum, wantsSum], backgroundColor: ['#339af0', '#fa5252'] }]
+        },
         options: { responsive: true, maintainAspectRatio: false }
       });
       return;
     }
 
-    chartInstance = new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: ['Needs', 'Wants'],
-        datasets: [{ data: [graphNeeds, graphWants], backgroundColor: ['#339af0', '#fa5252'] }]
-      },
-      options: { responsive: true, maintainAspectRatio: false }
-    });
-  }
+    const grouped = {};
+    transactionHistory.forEach(item => {
+      if (!item.date) return;
+      const amount = Number(item.amount) || 0;
+      const date = new Date(`${item.date}T00:00:00`);
+      if (Number.isNaN(date.getTime())) return;
 
-  window.setGraphPeriod = function(period) {
-    graphPeriod = period;
-    updateHomeGraph();
+      let key = '';
+      let label = '';
+      if (homeGraphPeriod === 'day') {
+        key = item.date;
+        label = `${date.getMonth() + 1}/${date.getDate()}`;
+      } else if (homeGraphPeriod === 'week') {
+        const weekStart = new Date(date);
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+        key = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
+        label = `${weekStart.getMonth() + 1}/${weekStart.getDate()}〜${weekEnd.getMonth() + 1}/${weekEnd.getDate()}`;
+      } else if (homeGraphPeriod === 'month') {
+        key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        label = `${date.getFullYear()}/${date.getMonth() + 1}`;
+      } else if (homeGraphPeriod === 'year') {
+        key = String(date.getFullYear());
+        label = `${date.getFullYear()}年`;
+      }
+
+      if (!grouped[key]) grouped[key] = { label, needs: 0, wants: 0, income: 0 };
+      if (item.type === '収入') grouped[key].income += amount;
+      else if (item.category === 'Needs') grouped[key].needs += amount;
+      else if (item.category === 'Wants') grouped[key].wants += amount;
+    });
+
+    const entries = Object.keys(grouped).sort().map(key => grouped[key]);
+    const labels = entries.map(entry => entry.label);
+    const graphWidth = Math.max(300, labels.length * (homeGraphPeriod === 'week' ? 90 : 65));
+    graphInner.style.width = `${graphWidth}px`;
+    graphInner.style.minWidth = `${graphWidth}px`;
+
+    if (entries.length === 0) {
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: ['データなし'], datasets: [{ label: 'Needs', data: [0], backgroundColor: '#339af0' }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+      return;
+    }
+
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Needs', data: entries.map(entry => entry.needs), backgroundColor: '#339af0' },
+          { label: 'Wants', data: entries.map(entry => entry.wants), backgroundColor: '#fa5252' },
+          { label: '収入', data: entries.map(entry => entry.income), backgroundColor: '#40c057' }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } }
+        },
+        scales: {
+          x: { ticks: { font: { size: 10 }, maxRotation: 45, minRotation: 0 } },
+          y: { beginAtZero: true, ticks: { callback: value => `${Number(value).toLocaleString()}円` } }
+        }
+      }
+    });
   }
 
   function renderCalendar() {
